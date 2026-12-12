@@ -68,7 +68,7 @@ video{width:100%;border-radius:16px;margin-top:16px;background:#000;display:bloc
 <p class="note">O filme está trancado com um cofre de tempo: ele só abre no horário marcado, com internet ligada. Feito em família, só para você.</p>
 </div>
 <script src="tl.js"></script>
-<script id="meta" type="application/json">{"round":34767412,"alvo":1797105600000,"iv":"bIh6+z6V7MbflGPZ","lock":"-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHRsb2NrIDM0NzY3NDEyIDUyZGI5YmE3\nMGUwY2MwZjZlYWY3ODAzZGQwNzQ0N2ExZjU0Nzc3MzVmZDNmNjYxNzkyYmE5NDYw\nMGM4NGU5NzEKaUU3elRvclI5Y2NjbU1LaWJEcFBjRjRiSTNnUEVWQ08zOG9VNlhH\nL215RUY4VEwvaG9wVmVwZ0oveWdDUkJSMgpFSWtSenZyek9BRnkyUDRMeWNQM1I1\nbGVYOTNOK0laMjk2clFZNkNjMHlvQVFzenM1by9MS1huUVJSaUFZZ1czCm1zK0lk\nTnFPLzMvcTBEd3doaUlaMFNHNFdpaml4K1dvMXhISXFISkZyZHMKLS0tIGJRb3I1\nbzdDT25nOW45NFdPVlFWZmJPU25YVEl4bE9yMnByTzg0eldGZkkKr2828uMDBov1\n9WUQWEoxuzcOFFzZfzvMJ0TZYCSO+K4HsyfLaetjFhjGiApK7fjLF2V1ndr8orVr\nHmrYUAdeNg==\n-----END AGE ENCRYPTED FILE-----\n"}</script>
+<script id="meta" type="application/json">{"round":34767412,"alvo":1797105600000,"lock":"-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHRsb2NrIDM0NzY3NDEyIDUyZGI5YmE3\nMGUwY2MwZjZlYWY3ODAzZGQwNzQ0N2ExZjU0Nzc3MzVmZDNmNjYxNzkyYmE5NDYw\nMGM4NGU5NzEKc1NLVllFNURwOXZ5cmZsZmRGZWltUzdRdFdvSWVpWFlWRjZlakFy\nV1ZIWjFRYjhTUmd0Z3BlYUlIWU1TTCtyYgpFYWpLdi85RmdIVXhNNzFOR0dtc3ht\nY0taR0hqbkJ1M1JyemdWNmJQbkg2YTl6WndKUUhUa2puSTlRYXlzRldjCkR3L2hn\ncjdaUkdvZXhFRTF3YzIwM1dYRkZ3azdQeGtzMzN0QXErekVzdFkKLS0tIE1aL05X\ncDIrbmxuaXNrQmlOdndBZ3hBb2crcE1uWFVHT054L2ZyZmlvZjAKM0oHMc0c9Eit\nnPJd3/AqBPWfZYDduXpbwfHNXAKPVvSpTt97Hf2I81Mm+RwWEKbhIN8qmwI9J0J4\nkA5CGtWPTA==\n-----END AGE ENCRYPTED FILE-----\n","partes":[{"f":"p1.bin","iv":"5eylXC3NbWTFemQO","n":17057947},{"f":"p2.bin","iv":"UC60OiEVokn1TAaQ","n":17057947},{"f":"p3.bin","iv":"TByZDr14tLqZ+sxQ","n":17057947},{"f":"p4.bin","iv":"mS8jCF0DMta7Nsuh","n":17057947},{"f":"p5.bin","iv":"suOuMbeUnmirZsWf","n":17057947},{"f":"p6.bin","iv":"3giqK9JQ5mFrYK43","n":17057947},{"f":"p7.bin","iv":"IQM8Se3H/GF2FElp","n":17057947},{"f":"p8.bin","iv":"2yBgm+EDIBdaTNX8","n":17057940}]}</script>
 
 <script>
 {
@@ -76,8 +76,11 @@ const $ = id => document.getElementById(id);
 const meta = JSON.parse($('meta').textContent);
 const info = TL.defaultChainInfo;
 const dois = n => String(n).padStart(2, '0');
+const MB = n => Math.round(n / 1048576);
 let ajuste = null;
 let liberado = false;
+
+const aviso = t => { $('msg').textContent = t; $('msg').classList.remove('hide'); };
 
 const sincronizar = async () => {
   try {
@@ -88,10 +91,7 @@ const sincronizar = async () => {
     $('msg').classList.add('hide');
     tique();
   } catch (e) {
-    if (ajuste === null) {
-      $('msg').textContent = 'Sem internet. Conecte o celular à internet para ver o contador e abrir o filme.';
-      $('msg').classList.remove('hide');
-    }
+    if (ajuste === null) aviso('Sem internet. Conecte o celular à internet para ver o contador e abrir o filme.');
   }
 };
 
@@ -108,59 +108,62 @@ const tique = () => {
   $('s').textContent = dois(t % 60);
 };
 
-const bytesDe = txt => {
-  const s = txt.replace(/\s+/g, '');
-  const total = s.length / 4 * 3 - (s.endsWith('==') ? 2 : s.endsWith('=') ? 1 : 0);
-  const out = new Uint8Array(total);
-  const passo = 4 * 1024 * 1024;
-  let p = 0;
-  for (let i = 0; i < s.length; i += passo) {
-    const bin = atob(s.slice(i, i + passo));
-    for (let k = 0; k < bin.length; k++) out[p++] = bin.charCodeAt(k);
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+const baixarParte = async (parte, antes, total, mostrar) => {
+  const r = await fetch(parte.f);
+  if (!r.ok) throw new Error('download da parte ' + parte.f + ' (' + r.status + ')');
+  const buf = new Uint8Array(parte.n);
+  if (r.body && r.body.getReader) {
+    const leitor = r.body.getReader();
+    let p = 0;
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      buf.set(value, p);
+      p += value.length;
+      mostrar(antes + p, total);
+    }
+  } else {
+    buf.set(new Uint8Array(await r.arrayBuffer()));
+    mostrar(antes + parte.n, total);
   }
-  return out;
+  return buf;
 };
 
-const PARTES = ['parte1.bin', 'parte2.bin', 'parte3.bin'];
-const baixar = async b => {
-  const blocos = [];
-  let total = 0;
-  for (let i = 0; i < PARTES.length; i++) {
-    b.textContent = 'Baixando o filme... ' + Math.round(i / PARTES.length * 100) + '%';
-    const r = await fetch(PARTES[i]);
-    if (!r.ok) throw new Error('parte ' + (i + 1));
-    const buf = new Uint8Array(await r.arrayBuffer());
-    blocos.push(buf);
-    total += buf.length;
-  }
-  b.textContent = 'Preparando o filme...';
-  const out = new Uint8Array(total);
-  let p = 0;
-  for (const x of blocos) { out.set(x, p); p += x.length; }
-  return out;
-};
-
+let etapa = '';
 $('go').addEventListener('click', async () => {
   const b = $('go');
   b.disabled = true;
-  b.textContent = 'Abrindo o cofre...';
+  $('msg').classList.add('hide');
   try {
+    etapa = 'abrir o cofre';
+    b.textContent = 'Abrindo o cofre...';
     const chave = await TL.timelockDecrypt(meta.lock, TL.mainnetClient());
-    b.textContent = 'Preparando o filme...';
     const k = await crypto.subtle.importKey('raw', new Uint8Array(chave), 'AES-GCM', false, ['decrypt']);
-    const iv = bytesDe(meta.iv);
-    const dados = await baixar(b);
-    const claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, k, dados);
+    const total = meta.partes.reduce((s, x) => s + x.n, 0);
+    const mostrar = (feito, tot) => { b.textContent = 'Baixando o filme: ' + Math.floor(feito / tot * 100) + '% (' + MB(feito) + ' de ' + MB(tot) + ' MB)'; };
+    const pedacos = [];
+    let feito = 0;
+    for (const parte of meta.partes) {
+      etapa = 'baixar o filme';
+      const cif = await baixarParte(parte, feito, total, mostrar);
+      feito += parte.n;
+      etapa = 'destrancar o filme';
+      pedacos.push(new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(parte.iv) }, k, cif)]));
+    }
+    etapa = 'preparar o vídeo';
+    b.textContent = 'Preparando o filme...';
     const v = $('vid');
-    v.src = URL.createObjectURL(new Blob([claro], { type: 'video/mp4' }));
+    v.src = URL.createObjectURL(new Blob(pedacos, { type: 'video/mp4' }));
     v.classList.remove('hide');
     b.classList.add('hide');
     v.play().catch(() => {});
   } catch (e) {
     b.disabled = false;
     b.textContent = 'Tentar de novo';
-    $('msg').textContent = 'O cofre ainda não abriu. Ele só abre às 17h de 12/12 (Brasília), com internet ligada. Confira a conexão e tente de novo.';
-    $('msg').classList.remove('hide');
+    if (etapa === 'abrir o cofre') aviso('O cofre ainda não abriu. Ele só abre às 17h de 12/12 (Brasília), com internet ligada. Confira a conexão e tente de novo.');
+    else aviso('Não deu para ' + etapa + ' (' + (e && e.message ? e.message : 'erro') + '). Confira a internet e toque em Tentar de novo.');
   }
 });
 
